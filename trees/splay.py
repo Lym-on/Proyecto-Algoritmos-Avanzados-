@@ -1,6 +1,81 @@
 from .node import Node
 
 
+# ============================================================
+# PSEUDOCÓDIGO SPLAY (top-down, Sleator & Tarjan)
+# ============================================================
+# SPLAY(key):
+#   si root == null: return
+#   header = nuevo Nodo(null)        // nodo centinela
+#   L = R = header                    // L: árbol de claves < key, R: claves > key
+#   t = root
+#   mientras verdadero:
+#       si key < t.key:               // ir a la izquierda
+#           si t.left == null: break
+#           si key < t.left.key:      // ZIG-ZIG (dos pasos a la izquierda)
+#               t = ROTAR_DERECHA(t)
+#               si t.left == null: break
+#           R.left = t                // ZIG (un paso a la izquierda)
+#           R = t
+#           t = t.left
+#       sino si key > t.key:          // ir a la derecha (simétrico)
+#           si t.right == null: break
+#           si key > t.right.key:     // ZAG-ZAG (dos pasos a la derecha)
+#               t = ROTAR_IZQUIERDA(t)
+#               si t.right == null: break
+#           L.right = t               // ZAG (un paso a la derecha)
+#           L = t
+#           t = t.right
+#       sino:                         // key == t.key, encontrado
+#           break
+#   // Reensamblar: L contiene claves < key, R claves > key
+#   L.right = t.left
+#   R.left = t.right
+#   t.left = header.right
+#   t.right = header.left
+#   root = t
+#
+# INSERT(key, value):
+#   si root == null: root = Nodo(key, value); return
+#   SPLAY(key)
+#   si key == root.key: root.value = value; return
+#   n = Nodo(key, value)
+#   si key < root.key:
+#       n.left = root.left; n.right = root; root.left = null
+#   sino:
+#       n.right = root.right; n.left = root; root.right = null
+#   root = n
+#
+# SEARCH(key):
+#   si root == null: return null
+#   SPLAY(key)
+#   si root.key == key: return root.value
+#   sino: return null
+#
+# TABLA PSEUDOCÓDIGO → FUNCIÓN/LÍNEAS:
+# ------------------------------------------------------------
+# | Paso pseudocódigo            | Función/método  | Línea(s) |
+# |------------------------------|-----------------|----------|
+# | header = Nodo(null)          | _splay          | 39       |
+# | L = R = header               | _splay          | 40       |
+# | while True (bucle principal) | _splay          | 42-71    |
+# | key < t.key (izquierda)      | _splay          | 44-56    |
+# | key < t.left.key (zig-zig)   | _splay          | 48-52    |
+# | R.left = t (zig)             | _splay          | 54-56    |
+# | key > t.key (derecha)        | _splay          | 57-69    |
+# | key > t.right.key (zag-zag)  | _splay          | 61-65    |
+# | L.right = t (zag)            | _splay          | 67-69    |
+# | key == t.key (encontrado)    | _splay          | 70-71    |
+# | Reensamblar (L/R/header)     | _splay          | 73-75    |
+# | ROTAR_DERECHA                | _rotate_right   | 4-8      |
+# | ROTAR_IZQUIERDA              | _rotate_left    | 11-15    |
+# | INSERT                       | insert          | 77-92    |
+# | SEARCH                       | search          | 94-98    |
+# ------------------------------------------------------------
+# Complejidad: O(log n) amortizado por operación (método del potencial)
+# ============================================================
+
+
 def _rotate_right(t):
     """Rotación simple a la derecha: t se convierte en hijo derecho de su izquierdo."""
     y = t.left
