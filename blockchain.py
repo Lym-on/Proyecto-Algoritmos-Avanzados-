@@ -54,10 +54,39 @@ class Blockchain:
         return block
 
     def is_valid(self):
+        """Valida la cadena completa: génesis, índice, enlace, hash y prueba de trabajo."""
+        if not self.chain:
+            return False
+        
+        # Verificar bloque génesis
+        genesis = self.chain[0]
+        if genesis.index != 0:
+            return False
+        if genesis.prev_hash != "0" * 64:
+            return False
+        if genesis.timestamp != 0:
+            return False
+        if genesis.hash != genesis.compute_hash():
+            return False
+        if not genesis.hash.startswith("0" * self.difficulty):
+            return False
+        
+        # Verificar bloques subsiguientes
         for i in range(1, len(self.chain)):
             cur, prev = self.chain[i], self.chain[i - 1]
-            if cur.hash != cur.compute_hash() or cur.prev_hash != prev.hash:
+            # Índice correcto
+            if cur.index != i:
                 return False
+            # Hash correcto
+            if cur.hash != cur.compute_hash():
+                return False
+            # Enlace con bloque anterior
+            if cur.prev_hash != prev.hash:
+                return False
+            # Prueba de trabajo
+            if not cur.hash.startswith("0" * self.difficulty):
+                return False
+        
         return True
 
 
