@@ -1,157 +1,207 @@
-# Evaluación de Árboles de Búsqueda Autoajustables aplicada a un Índice Autenticado de Estado
+# Evaluación de Árboles de Búsqueda Autoajustables para Trazabilidad de Productos de Cusco
 
-Proyecto de Algoritmos Avanzados: evaluación experimental de estructuras de búsqueda para indexar transacciones de blockchain (tx_id → bloque).
+**IF456 Algoritmos Avanzados — 2026-II — UNSAAC**  
+**Avance 11 — Predefensa**  
+**Autor:** Alvaro Ayte (234892@unsaac.edu.pe)
 
-## Objetivo
+---
 
-Comparar empíricamente el costo de búsqueda y reorganización de:
-1. **BST** — árbol binario de búsqueda simple (sin balanceo)
-2. **AVL** — árbol balanceado estrictamente (O(log n) garantizado)
-3. **Splay Tree** — autoajustable, amortizado O(log n)
-4. **BaselineTree** — árbol estático balanceado por punto medio (construcción óptima en altura)
-5. **OptimalBST (Knuth DP)** — óptimo offline via programación dinámica O(n²)
+## Descripción
 
-El modelo de costo considera:
-- **Costo de búsqueda**: comparaciones/profundidad del nodo
-- **Costo de reorganización**: rotaciones (Splay) o recomputación de hashes (Merkle)
-- **Modelo dinámico**: Σ access_cost + λ · Σ reorg_cost
+Este proyecto implementa y evalúa tres estructuras de datos —**BST** (línea base), **AVL** (balanceo estricto) y **Splay Tree** (autoajustable)— como índice `código de lote → [posiciones de sus bloques]` en una **blockchain educativa** de trazabilidad de productos de Cusco (café, papa, quinua).
+
+La técnica central es el **Splay Tree**, cuya propiedad de mover la clave accedida a la raíz mediante *splaying* (rotaciones *zig-zig*, *zig-zag*, *zag-zig*, *zag-zag*) logra **costo amortizado O(log n)** y explota **localidad temporal** en patrones de consulta reales.
+
+---
+
+## Características Principales
+
+- **3 árboles** con interfaz idéntica: `insert`, `search`, `height`, `comparisons`, `rotations`, `rehashes`
+- **Blockchain de trazabilidad** con PoW, índice intercambiable (BST/AVL/Splay), validación completa (génesis, índice, enlace, hash, PoW)
+- **Árbol de Merkle opcional**: testigos de inclusión O(log n)
+- **Generador reproducible**: instancias y consultas por semilla (uniforme, 80/20, Zipf, ráfaga)
+- **Benchmark automatizado**: piloto (96 configs) y completo (360 configs) → CSV + tablas MD + gráficos PNG
+- **Explorador web Flask**: selector de árbol, escáner QR (cámara + input manual), carga instancia docente, demo alteración
+- **Despliegue PythonAnywhere**: WSGI, single worker, HTTPS, variables de entorno
+- **145 tests** (173 subtests) pasan: invariantes, corrección vs dict, casos límite, reproducibilidad
+
+---
+
+## Instalación Rápida
+
+```bash
+# Clonar
+git clone https://github.com/Lym-on/Proyecto-Algoritmos-Avanzados-.git
+cd Proyecto-Algoritmos-Avanzados-
+
+# Entorno virtual (recomendado)
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Dependencias
+pip install -r requirements.txt
+# flask, qrcode[pil], matplotlib
+```
+
+---
+
+## Uso Básico
+
+### Benchmark
+```bash
+# Piloto rápido (~2 min)
+python benchmark.py --modo piloto
+
+# Experimento completo (~4 min)
+python benchmark.py --modo completo
+
+# Generar tablas MD y gráficos PNG desde CSV
+python benchmark.py --modo completo --analizar
+# Salida: resultados/tablas_completo.md + resultados/*.png
+```
+
+### Explorador Web
+```bash
+# Desarrollo local
+python app.py
+# Abrir http://localhost:5000
+
+# Generar QR desarrollo (IP local)
+python generar_qr.py
+
+# Generar QR producción (PythonAnywhere)
+BASE_URL=https://tu-usuario.pythonanywhere.com python generar_qr.py
+```
+
+### CLI Splay Tree
+```bash
+# Demo documentado (7 claves, 4 búsquedas con rotaciones)
+python splay_cli.py --arbol splay --demo
+
+# Generar instancia aleatoria
+python splay_cli.py --arbol avl --gen "n=1000 seed=42"
+
+# Cargar JSON externo (docente)
+python splay_cli.py --arbol bst --cargar-instancia instancia.json
+```
+
+---
 
 ## Estructura del Proyecto
 
 ```
-├── blockchain.py          # Mini blockchain con PoW (SHA-256) y transacciones reproducibles
-├── benchmark.py           # Motor de experimentos con métricas completas
-├── main.py               # Entrada simple
-├── workloads.py          # Generadores de consultas parametrizados
-├── experiments/
-│   └── run.py            # Pipeline reproducible (CSV/JSON/manifest)
-├── analysis/
-│   └── plot.py           # Visualización desde resultados CSV
+Proyecto-Algoritmos-Avanzados/
+├── app.py                      # Flask web + escáner QR
+├── benchmark.py                # Experimentos (piloto/completo, CSV, gráficos)
+├── benchmark_transacciones.py  # Benchmark original (blockchain financiera)
+├── blockchain.py               # Blockchain transaccional (original)
+├── cadena.py                   # Blockchain trazabilidad + Merkle
+├── datos.py                    # Lotes ejemplo (fechas fijas)
+├── generar_qr.py               # QR con BASE_URL (HTTPS) o IP local
+├── generador.py                # Instancias/consultas reproducibles
+├── graficos.py                 # (placeholder)
+├── main.py                     # Entry point benchmark original
+├── splay_cli.py                # CLI carga JSON / genera / demo
+├── wsgi.py                     # PythonAnywhere (single worker)
+├── requirements.txt            # flask, qrcode[pil], matplotlib
 ├── trees/
-│   ├── __init__.py
-│   ├── node.py           # Nodo base con contadores
-│   ├── bst.py            # BST simple
-│   ├── avl.py            # AVL con rotaciones contadas
-│   ├── splay.py          # Splay top-down (zig/zig-zig/zig-zag corregidos)
-│   ├── baseline.py       # Árbol estático balanceado por mediana
-│   └── knuth_dp.py       # Optimal BST: O(n³) directo + O(n²) Knuth
-├── tests/
-│   ├── test_trees.py     # BST/AVL/Splay/Blockchain básicos
-│   ├── test_splay.py     # 14 tests exhaustivos Splay (zig-zig, amortizado, etc.)
-│   ├── test_knuth.py     # 12 tests Knuth DP vs fuerza bruta (n≤10)
-│   └── test_workloads.py # 14 tests generadores de consultas
-├── results/              # CSV/JSON/manifest de experimentos
-├── plots/                # Gráficas generadas
-└── README.md
+│   ├── __init__.py             # Exports BST, AVL, SplayTree, ...
+│   ├── node.py                 # Nodo genérico
+│   ├── bst.py                  # BST simple
+│   ├── avl.py                  # AVL con rotaciones
+│   ├── splay.py                # Splay top-down + pseudocódigo
+│   ├── baseline.py             # Baseline para benchmark original
+│   ├── knuth_dp.py             # Optimal BST (Knuth DP)
+│   ├── merkle.py               # Merkle tree
+│   └── auth_tree.py            # Árboles autenticados
+├── templates/                  # HTML (base, inicio, escanear, bloque, lote, ...)
+├── tests/                      # 145 tests (ver abajo)
+├── docs/                       # Documentación técnica (MD + LaTeX)
+├── resultados/                 # CSV, PNG, MD generados por benchmark
+└── qr/                         # PNGs generados por generar_qr.py
 ```
 
-## Complejidades
+---
 
-| Estructura | Búsqueda | Inserción | Eliminación | Espacio | Nota |
-|------------|----------|-----------|-------------|---------|------|
-| BST | O(n) peor / O(log n) prom | O(n) | O(n) | O(n) | Degrada a lista |
-| AVL | O(log n) | O(log n) | O(log n) | O(n) | Balanceo estricto |
-| Splay | O(n) peor / O(log n) **amortizado** | O(log n) amort | O(log n) amort | O(n) | Autoajustable |
-| Baseline | O(log n) | N/A (estático) | N/A | O(n) | Óptimo en altura |
-| OptimalBST | O(log n) esperado | N/A (offline) | N/A | O(n) | Óptimo para frecuencias dadas |
+## Tests
 
-## Workloads (Patrones de Acceso)
-
-| Tipo | Parámetros | Descripción |
-|------|------------|-------------|
-| `uniform` | — | Todas las claves igual probabilidad |
-| `locality` | `hot_fraction=0.2`, `query_hot_fraction=0.8` | 20% claves reciben 80% consultas |
-| `zipf` | `alpha ∈ {0.5, 1.0, 1.5, 2.0}` | Zipf 1/rank^α |
-| `sequential_asc` | — | 0,1,2... adversarial para BST |
-| `sequential_desc` | — | n-1,n-2... |
-| `sequential_zigzag` | — | 0,n-1,1,n-2... |
-| `hot_switch` | `switch_every=1000`, `hot_fraction=0.1` | Conjunto caliente rotativo |
-
-## Métricas Registradas
-
-Por experimento (mismo seed, misma secuencia de consultas para todos los algoritmos):
-- `comparisons_total`, `comparisons_avg`
-- `time_total`, `time_per_query`
-- `height`, `avg_depth`, `max_depth`, `p95_depth`, `p99_depth`
-- `rotations`, `rotations_per_access` (Splay)
-- `rehashes`, `rehashes_per_access` (para Merkle futuro)
-- `cost_access` = comparaciones
-- `cost_reorg` = λ × rotaciones
-- `cost_total` = cost_access + cost_reorg
-- `normalized_cost` = cost_total / cost_optimal
-
-## Cómo Ejecutar
-
-### Benchmark rápido (main.py)
 ```bash
-python main.py
+# Todos los tests
+python -m pytest tests/ -v
+
+# Solo árboles
+python -m pytest tests/test_trees.py tests/test_splay.py -v
+
+# Solo web
+python -m pytest tests/test_web.py -v
+
+# Solo benchmark/generador
+python -m pytest tests/test_experimento.py tests/test_workloads.py -v
 ```
 
-### Tests unitarios
-```bash
-python -m unittest discover -s tests -t . -v
-```
+**145 tests pasan (173 subtests):**
+- `test_trees.py`: BST/AVL/Splay vs dict, invariantes, casos límite
+- `test_splay.py`: 25 tests (rotaciones, casos límite, adversariales)
+- `test_cadena.py`: Blockchain validación, alteración, Merkle
+- `test_validacion.py`: ErrorValidacion en entradas
+- `test_experimento.py`: Generador + benchmark piloto
+- `test_web.py`: Flask routes, XSS escape, demo alterar
+- `test_workloads.py`: Patrones consulta (uniforme, 80/20, Zipf, rafaga)
+- `test_knuth.py`: Optimal BST Knuth DP
+- `test_merkle.py`: Merkle tree + testigos
 
-### Experimentos reproducibles (recomendado)
-```bash
-# Quick test (2 tamaños, 1 seed, 3 workloads)
-python -m experiments.run --quick
+---
 
-# Experimento completo
-python -m experiments.run \
-  --sizes 100 500 1000 2000 \
-  --seeds 42 123 456 \
-  --lambdas 0.0 0.1 1.0 10.0 \
-  --queries 5000 \
-  --output results
-```
+## Despliegue en PythonAnywhere
 
-### Generar gráficas
-```bash
-python -m analysis.plot results/experiment_results_YYYYMMDD_HHMMSS.csv -o plots
-```
+1. Subir repo a `/home/tu-usuario/Proyecto-Algoritmos-Avanzados`
+2. Virtualenv: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`
+3. Web → Add new web app → Manual config → Python 3.12
+4. WSGI file: copiar `wsgi.py` a `/var/www/tu-usuario_pythonanywhere_com_wsgi.py` (ajustar `path`)
+5. Environment variables (pestaña Web):
+   ```
+   PRODUCCION=1
+   BASE_URL=https://tu-usuario.pythonanywhere.com
+   # DEMO_HABILITADO=1  # opcional, para activar /demo/*
+   ```
+6. **Worker processes = 1** (crítico: Splay modifica árbol en búsquedas)
+7. Reload web app
 
-## Reproducibilidad
+---
 
-Cada experimento genera en `results/`:
-- `experiment_results_TIMESTAMP.csv` — tabla completa
-- `experiment_results_TIMESTAMP.json` — con metadatos
-- `manifest_TIMESTAMP.json` — configuración exacta (tamaños, seeds, lambdas, workloads, git commit)
+## Documentación Técnica
 
-La misma semilla produce **exactamente la misma secuencia de consultas** para todos los algoritmos.
+| Archivo | Descripción |
+|---------|-------------|
+| `docs/informe.tex` | Informe LaTeX completo (15 secciones) |
+| `docs/modelo_computacional.md` | Modelo: entradas/salidas, función objetivo, corrección, tabla modelo→clase |
+| `docs/complejidad.md` | Análisis O(log n) vs O(n), método del potencial para Splay |
+| `docs/splay_explicacion.md` | Funcionamiento, requisitos, limitaciones, cuándo conviene |
+| `docs/teoria_vs_medicion.md` | Contraste teoría vs experimentos con entropía |
+| `docs/limitaciones_validez.md` | Amenazas a validez, variables no controladas, sesgos |
+| `docs/decisiones_fase1.md` | Top-down vs bottom-up, contadores, interfaz común, dificultades |
+| `docs/splay_ejemplo_manual.md` | Instancia 7 claves resuelta a mano con diagramas ASCII |
+| `resultados/tablas_completo.md` | Tabla resumen modo completo (360 configs) |
+| `resultados/*.png` | Gráficos log-log (comparaciones vs n, altura vs n) |
 
-## Resultados Experimentales (Resumen)
+---
 
-Ejecutando `python -m experiments.run --quick` (n=100,500; seed=42; λ=1.0):
+## Resultados Clave (Modo Completo, 360 Configs)
 
-| Workload | BST | AVL | Splay | Baseline | OptimalBST |
-|----------|-----|-----|-------|----------|------------|
-| uniform | 1.20 | 1.01 | 2.21 | 1.20 | **1.00** |
-| zipf (α=1.0) | 1.08 | 0.97 | 2.23 | 1.08 | **1.00** |
-| locality | 1.55 | 1.28 | 2.08 | 1.55 | **1.00** |
+| Patrón | Splay vs AVL | Comentario |
+|--------|--------------|------------|
+| **Ráfaga** | **5-7 vs 6-9 comps** | **Splay gana** (localidad extrema) |
+| 80/20 (n=100) | 7.7 vs 5.7 | AVL gana |
+| 80/20 (n≥1000) | 12-14 vs 9-12 | AVL gana |
+| Zipf | 7-13 vs 6-11 | AVL gana |
+| Uniforme | 10-22 vs 6-12 | AVL gana ampliamente |
+| Ordenado uniforme | BST 2498, AVL 11, Splay 22 | BST degenera |
 
-**Observaciones clave**:
-- **OptimalBST** es la baseline teórica (ratio=1.0)
-- **AVL** supera a BST y Baseline en casi todos los casos
-- **Splay** incurre costo de reorganización alto (rotaciones); beneficioso solo con alta localidad y λ bajo
-- **BST** degrada en secuencial (no mostrado en quick test)
+**Umbral entropía:** Splay < AVL ⇔ H(Q) ≲ 2.5 bits.
 
-## Interpretación
+---
 
-El proyecto permite responder experimentalmente:
-1. **¿Cuándo Splay supera a estático?** Cuando localidad es alta y λ es bajo (reorganización barata)
-2. **¿Cuándo AVL es mejor?** En distribuciones uniformes/moderadas con λ medio/alto
-3. **¿Cuánto cuesta reorganización?** Controlado por λ; visible en `cost_reorg` vs `cost_access`
-4. **¿Cómo afecta Zipf?** α alto → más skew → Splay mejora relativo, OptimalBST aprovecha frecuencias
-5. **Ratio vs óptimo** — `normalized_cost` cuantifica la brecha
+## Licencia
 
-## Próximos Pasos / Extensiones
-
-- [ ] Integración completa Merkle (hashes recomputados por rotación)
-- [ ] Hibridación: estimación de frecuencias online + DP periódico
-- [ ] Treap por pesos / layout Huffman
-- [ ] Benchmarks con n > 5000 (requiere optimizar Knuth DP)
-
-## Autor
-
-Álvaro Ayte — Algoritmos Avanzados 2026
+Proyecto educativo — IF456 Algoritmos Avanzados (UNSAAC, 2026-II).  
+Datos ficticios — demostración únicamente.
