@@ -81,7 +81,8 @@ class Cadena:
         self.dificultad = dificultad
         self.tipo_arbol = tipo_arbol
         self.bloques = []
-        self.indice = ARBOLES[tipo_arbol]()   # lote -> [posiciones de sus bloques]
+        self.indice = ARBOLES[tipo_arbol]()      # lote -> [posiciones de sus bloques]
+        self._hash_index = {}                    # hash -> índice del bloque (O(1) lookup)
 
     # ---------- índice ----------
     def _indexar(self, bloque, indice):
@@ -90,6 +91,8 @@ class Cadena:
             indice.insert(bloque.lote, [bloque.index])
         else:
             posiciones.append(bloque.index)
+        # Índice hash -> bloque para lookup O(1)
+        self._hash_index[bloque.hash] = bloque.index
 
     def reconstruir_indice(self, tipo_arbol=None):
         """Crea un índice nuevo recorriendo la cadena en orden. Lo deja activo y lo devuelve."""
@@ -97,6 +100,7 @@ class Cadena:
         if tipo not in ARBOLES:
             raise ErrorValidacion(f"Tipo de árbol desconocido: {tipo!r}.")
         indice = ARBOLES[tipo]()
+        self._hash_index.clear()
         for b in self.bloques:
             self._indexar(b, indice)
         self.indice = indice
@@ -123,6 +127,18 @@ class Cadena:
     def existe(self, lote):
         return self.indice.search(lote) is not None
 
+    def buscar_por_hash(self, hash_bloque):
+        """Busca un bloque por su hash completo (O(1) usando índice hash->índice)."""
+        idx = self._hash_index.get(hash_bloque)
+        if idx is not None and 0 <= idx < len(self.bloques):
+            return self.bloques[idx]
+        return None
+
+    @property
+    def ultimo_hash(self):
+        """Último hash de la cadena como referencia externa para detectar borrado/reminado."""
+        return self.bloques[-1].hash if self.bloques else None
+
     def estado_bloques(self):
         """Lista de (ok, motivo) por bloque. Recorre toda la cadena: O(B)."""
         estados = []
@@ -143,3 +159,58 @@ class Cadena:
     def es_valida(self):
         """True si todos los bloques son íntegros."""
         return all(ok for ok, _ in self.estado_bloques())
+
+    # ---------- Árbol de Merkle (opcional) ----------
+    def construir_merkle(self):
+        """Construye un árbol de Merkle sobre los hashes de los bloques.
+        Retorna (raiz_merkle, arbol_merkle) donde arbol_merkle es lista de niveles.
+        """
+        if not self.bloques:
+            return None, []
+        # Nivel hoja: hashes de los bloques
+        nivel = [b.hash for b in self.bloques]
+        arbol = [nivel[:]]
+        while len(nivel) > 1:
+            siguiente = []
+            for i in range(0, len(nivel), 2):
+                if i + 1 < len(nivel):
+                    combinado = nivel[i] + nivel[i + 1]
+                else:
+                    combinado = nivel[i] + nivel[i]  # duplicar si impar
+                siguiente.append(hashlib.sha256(combinado.encode()).hexdigest())
+            arbol.append(siguiente)
+            nivel = siguiente
+        return nivel[0], arbol
+
+    def prueba_merkle(self, index_bloque):
+        """Genera prueba de Merkle (witness) para un bloque dado su índice.
+        Retorna lista de (hash_hermano, es_izquierdo) para verificar.
+        """
+        _, arbol = self.construir_merkle()
+        if not arbol:
+            return []
+        prueba = []
+        idx = index_bloque
+        for nivel in arbol[:-1]:  # excluir raíz
+            if idx % 2 == 0:
+                # nodo actual es izquierdo, hermano a la derecha
+                if idx + 1 < len(nivel):
+                    prueba.append((nivel[idx + 1], True))
+                else:
+                    prueba.append((nivel[idx], True))  # duplicado
+            else:
+                # nodo actual es derecho, hermano a la izquierda
+                prueba.append((nivel[idx - 1], False))
+            idx //= 2
+        return prueba
+
+    def verificar_merkle(self, hash_bloque, prueba, raiz_merkle):
+        """Verifica prueba de Merkle contra raíz dada."""
+        actual = hash_bloque
+        for hermano_hash, es_izquierdo in prueba:
+            if es_izquierdo:
+                combinado = actual + hermano_hash
+            else:
+                combinado = hermano_hash + actual
+            actual = hashlib.sha256(combinado.encode()).hexdigest()
+        return actual == raiz_merkle
