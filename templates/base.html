@@ -62,6 +62,14 @@
     <input name="q" placeholder="Código de lote, nº de bloque o hash…" required>
     <button>Buscar</button>
   </form>
+  <form action="/arbol/{{ r.arbol }}" method="get" style="display:contents">
+    <select name="tipo" onchange="this.form.action='/arbol/'+this.value; this.form.submit()"
+            style="background:var(--bg);border:1px solid var(--borde);border-radius:8px;color:var(--texto);padding:8px 12px;font-size:.9rem">
+      {% for a in r.arboles_disponibles %}
+        <option value="{{ a }}" {% if a == r.arbol %}selected{% endif %}>{{ a.upper() }}</option>
+      {% endfor %}
+    </select>
+  </form>
 </div></header>
 <main>{% block contenido %}{% endblock %}</main>
 </body>

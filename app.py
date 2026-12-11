@@ -1,12 +1,13 @@
 """Explorador web de la cadena de trazabilidad (estilo explorador de Bitcoin)."""
 import json
+import os
 import re
 from datetime import datetime
 
 from flask import Flask, abort, redirect, render_template, request, url_for
 from markupsafe import Markup, escape
 
-from cadena import Cadena
+from cadena import ARBOLES, Cadena
 from datos import LOTES, cargar_demo
 
 app = Flask(__name__)
@@ -14,6 +15,7 @@ cadena = Cadena()
 cargar_demo(cadena)
 _original = {}
 POR_PAGINA = 15
+ARBOLES_DISPONIBLES = list(ARBOLES.keys())
 
 
 # ---------- filtros de plantilla ----------
@@ -72,6 +74,7 @@ def resumen():
         "primero_malo": primero,
         "arbol": cadena.tipo_arbol,
         "comparaciones": cadena.indice.comparisons,
+        "arboles_disponibles": ARBOLES_DISPONIBLES,
     }
 
 
@@ -150,6 +153,63 @@ def restaurar():
     if 1 in _original:
         cadena.bloques[1].datos.clear()
         cadena.bloques[1].datos.update(_original.pop(1))
+    return redirect(url_for("inicio"))
+
+
+# ---------- cambio de árbol de índice ----------
+@app.route("/arbol/<tipo>")
+def cambiar_arbol(tipo):
+    """Cambia el tipo de árbol del índice y reconstruye el índice."""
+    if tipo not in ARBOLES:
+        return render_template("no_encontrado.html", r=resumen(),
+                               que=f"tipo de árbol «{tipo}». Opciones: {ARBOLES_DISPONIBLES}"), 400
+    try:
+        cadena.reconstruir_indice(tipo)
+    except Exception as e:
+        return render_template("no_encontrado.html", r=resumen(),
+                               que=f"error reconstruyendo índice: {e}"), 500
+    return redirect(url_for("inicio"))
+
+
+# ---------- cargar instancia externa (docente) ----------
+@app.route("/cargar-instancia", methods=["POST"])
+def cargar_instancia():
+    """Carga una instancia JSON propuesta por el docente."""
+    if "archivo" not in request.files:
+        return render_template("no_encontrado.html", r=resumen(),
+                               que="no se envió archivo"), 400
+    f = request.files["archivo"]
+    if f.filename == "":
+        return render_template("no_encontrado.html", r=resumen(),
+                               que="archivo vacío"), 400
+    try:
+        import json
+        data = json.load(f.stream)
+        if isinstance(data, list):
+            ops = data
+        elif isinstance(data, dict) and "operaciones" in data:
+            ops = data["operaciones"]
+        else:
+            raise ValueError("JSON debe ser lista o dict con clave 'operaciones'")
+        # Validar operaciones
+        for i, op in enumerate(ops):
+            if not isinstance(op, dict) or "op" not in op:
+                raise ValueError(f"Operación {i}: debe ser dict con 'op'")
+            if op["op"] not in ("insert", "search"):
+                raise ValueError(f"Operación {i}: op debe ser 'insert' o 'search'")
+            if "key" not in op:
+                raise ValueError(f"Operación {i}: falta 'key'")
+        # Recrear cadena y aplicar operaciones
+        global cadena
+        cadena = Cadena(dificultad=0, tipo_arbol=cadena.tipo_arbol)
+        for op in ops:
+            if op["op"] == "insert":
+                cadena.registrar(op["key"], "Carga", op.get("value", {}))
+            elif op["op"] == "search":
+                cadena.historial(op["key"])
+    except (json.JSONDecodeError, ValueError, KeyError) as e:
+        return render_template("no_encontrado.html", r=resumen(),
+                               que=f"instancia inválida: {e}"), 400
     return redirect(url_for("inicio"))
 
 
