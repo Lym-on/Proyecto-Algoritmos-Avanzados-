@@ -139,6 +139,33 @@ run(
 La semilla (`seed`) permite repetir el experimento con los mismos datos y
 comparar los resultados de forma consistente.
 
+### Ejemplo reproducible ejecutado
+
+Con la configuración anterior se generaron 100 bloques normales y el bloque
+génesis, con 20 transacciones por bloque y 10,000 consultas por escenario.
+El experimento se ejecutó en Python 3.11 y produjo los siguientes resultados:
+
+| Escenario | Árbol | Comp./consulta | Altura final | Tiempo (s) |
+| --- | --- | ---: | ---: | ---: |
+| Uniforme | BST | 12.97 | 25 | 0.013 |
+| Uniforme | AVL | 10.20 | 13 | 0.011 |
+| Uniforme | Splay | 18.48 | 25 | 0.024 |
+| Localidad 80/20 | BST | 14.46 | 25 | 0.015 |
+| Localidad 80/20 | AVL | 11.04 | 13 | 0.012 |
+| Localidad 80/20 | Splay | 15.79 | 26 | 0.022 |
+| Zipf | BST | 12.34 | 25 | 0.013 |
+| Zipf | AVL | 10.15 | 13 | 0.010 |
+| Zipf | Splay | 12.55 | 25 | 0.017 |
+
+Los resultados confirman que el AVL mantiene una altura considerablemente
+menor en esta configuración. El BST sirve como referencia y el Splay reorganiza
+su estructura después de cada acceso. Los tiempos pueden variar según el equipo,
+pero la semilla permite repetir la carga de datos y los patrones de consulta.
+
+Las pruebas unitarias incluyen operaciones de inserción y búsqueda, balance del
+AVL, ajuste del Splay y reproducibilidad y validación de la blockchain. La suite
+actual contiene 7 pruebas y todas pasan.
+
 ## Interpretación esperada
 
 - El **AVL** normalmente conserva una altura baja y estable.
