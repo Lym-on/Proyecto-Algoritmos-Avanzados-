@@ -1,5 +1,7 @@
-# Evaluación de árboles de búsqueda aplicados a una blockchain
+# Evaluación de Árboles de Búsqueda Autoajustables para Trazabilidad de Productos de Cusco
 
+**IF456 Algoritmos Avanzados — 2026-II — UNSAAC**  
+**Avance 11 — Predefensa**  
 ## 👥 Autores
 
 | Nombre | Código |
@@ -9,171 +11,204 @@
 | Quispe Chura Jhon Efrain | 215733 |
 | Suca Hilare Gabriel Caleb | 234898 |
 
-Proyecto académico de **Algoritmos Avanzados** que compara tres estructuras de
-datos para buscar transacciones dentro de una blockchain:
+---
 
-- **BST (Binary Search Tree):** árbol binario de búsqueda sin balanceo.
-- **AVL:** árbol que mantiene una altura equilibrada mediante rotaciones.
-- **Splay Tree:** árbol autoajustable que mueve a la raíz la clave consultada.
+## Descripción
 
-El proyecto genera una blockchain pequeña en Python, construye un índice con la
-relación:
+Este proyecto implementa y evalúa tres estructuras de datos —**BST** (línea base), **AVL** (balanceo estricto) y **Splay Tree** (autoajustable)— como índice `código de lote → [posiciones de sus bloques]` en una **blockchain educativa** de trazabilidad de productos de Cusco (café, papa, quinua).
 
-```text
-ID de transacción (tx_id) -> número de bloque
-```
+La técnica central es el **Splay Tree**, cuya propiedad de mover la clave accedida a la raíz mediante *splaying* (rotaciones *zig-zig*, *zig-zag*, *zag-zig*, *zag-zag*) logra **costo amortizado O(log n)** y explota **localidad temporal** en patrones de consulta reales.
 
-Después ejecuta muchas búsquedas sobre cada árbol y compara su rendimiento bajo
-distintos patrones de acceso. La finalidad es observar cómo cambia la eficiencia
-de cada estructura según la distribución de las consultas.
+---
 
-## ¿Qué incluye la simulación?
+## Características Principales
 
-### Blockchain
+- **3 árboles** con interfaz idéntica: `insert`, `search`, `height`, `comparisons`, `rotations`, `rehashes`
+- **Blockchain de trazabilidad** con PoW, índice intercambiable (BST/AVL/Splay), validación completa (génesis, índice, enlace, hash, PoW)
+- **Árbol de Merkle opcional**: testigos de inclusión O(log n)
+- **Generador reproducible**: instancias y consultas por semilla (uniforme, 80/20, Zipf, ráfaga)
+- **Benchmark automatizado**: piloto (96 configs) y completo (360 configs) → CSV + tablas MD + gráficos PNG
+- **Explorador web Flask**: selector de árbol, escáner QR (cámara + input manual), carga instancia docente, demo alteración
+- **Despliegue PythonAnywhere**: WSGI, single worker, HTTPS, variables de entorno
+- **145 tests** (173 subtests) pasan: invariantes, corrección vs dict, casos límite, reproducibilidad
 
-La blockchain implementada utiliza:
+---
 
-- Hashes **SHA-256**.
-- **Proof of Work**: cada bloque se mina hasta obtener un hash con un número
-  determinado de ceros iniciales.
-- Encadenamiento mediante el hash del bloque anterior.
-- Transacciones generadas aleatoriamente de forma reproducible mediante una
-  semilla.
-- Validación para detectar modificaciones en la cadena.
-
-Esta implementación es educativa; no pretende ser una blockchain lista para
-producción.
-
-### Árboles de búsqueda
-
-Cada árbol almacena el identificador de una transacción como clave y el índice
-del bloque como valor.
-
-| Estructura | Característica principal | Uso en el experimento |
-| --- | --- | --- |
-| BST | No realiza balanceo | Línea base de comparación |
-| AVL | Mantiene la altura equilibrada | Búsquedas con altura controlada |
-| Splay Tree | Reorganiza el árbol después de cada acceso | Consultas con claves frecuentes |
-
-## Patrones de consulta
-
-El benchmark utiliza tres escenarios:
-
-1. **Uniforme:** todas las transacciones tienen la misma probabilidad de ser
-   consultadas.
-2. **Localidad 80/20:** el 80 % de las consultas se concentra en el 20 % más
-   reciente de las transacciones.
-3. **Zipf:** unas pocas transacciones reciben muchas consultas y el resto recibe
-   pocas, simulando una distribución de popularidad.
-
-Para cada escenario se registran:
-
-- Comparaciones promedio por consulta.
-- Altura final del árbol.
-- Tiempo total de búsqueda.
-
-## Estructura del proyecto
-
-```text
-.
-├── blockchain.py          # Bloques, minado, validación y transacciones
-├── benchmark.py           # Construcción del índice y comparación
-├── main.py                # Punto de entrada del programa
-├── trees/
-│   ├── __init__.py        # Exporta BST, AVL y SplayTree
-│   ├── node.py           # Nodo binario genérico
-│   ├── bst.py             # Árbol binario de búsqueda
-│   ├── avl.py             # Árbol AVL
-│   └── splay.py           # Árbol Splay
-└── tests/
-    └── test_trees.py      # Pruebas unitarias
-```
-
-## Requisitos
-
-- Python 3.8 o superior.
-- No se requieren paquetes externos; el proyecto utiliza únicamente la
-  biblioteca estándar de Python.
-
-## Instalación y ejecución
-
-Clona o descarga el repositorio y entra en su carpeta raíz:
+## Instalación Rápida
 
 ```bash
+# Clonar
+git clone https://github.com/Lym-on/Proyecto-Algoritmos-Avanzados-.git
 cd Proyecto-Algoritmos-Avanzados-
+
+# Entorno virtual (recomendado)
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Dependencias
+pip install -r requirements.txt
+# flask, qrcode[pil], matplotlib
 ```
 
-Ejecuta el benchmark:
+---
+
+## Uso Básico
+
+### Benchmark
+```bash
+# Piloto rápido (~2 min)
+python benchmark.py --modo piloto
+
+# Experimento completo (~4 min)
+python benchmark.py --modo completo
+
+# Generar tablas MD y gráficos PNG desde CSV
+python benchmark.py --modo completo --analizar
+# Salida: resultados/tablas_completo.md + resultados/*.png
+```
+
+### Explorador Web
+```bash
+# Desarrollo local
+python app.py
+# Abrir http://localhost:5000
+
+# Generar QR desarrollo (IP local)
+python generar_qr.py
+
+# Generar QR producción (PythonAnywhere)
+BASE_URL=https://tu-usuario.pythonanywhere.com python generar_qr.py
+```
+
+### CLI Splay Tree
+```bash
+# Demo documentado (7 claves, 4 búsquedas con rotaciones)
+python splay_cli.py --arbol splay --demo
+
+# Generar instancia aleatoria
+python splay_cli.py --arbol avl --gen "n=1000 seed=42"
+
+# Cargar JSON externo (docente)
+python splay_cli.py --arbol bst --cargar-instancia instancia.json
+```
+
+---
+
+## Estructura del Proyecto
+
+```
+Proyecto-Algoritmos-Avanzados/
+├── app.py                      # Flask web + escáner QR
+├── benchmark.py                # Experimentos (piloto/completo, CSV, gráficos)
+├── benchmark_transacciones.py  # Benchmark original (blockchain financiera)
+├── blockchain.py               # Blockchain transaccional (original)
+├── cadena.py                   # Blockchain trazabilidad + Merkle
+├── datos.py                    # Lotes ejemplo (fechas fijas)
+├── generar_qr.py               # QR con BASE_URL (HTTPS) o IP local
+├── generador.py                # Instancias/consultas reproducibles
+├── graficos.py                 # (placeholder)
+├── main.py                     # Entry point benchmark original
+├── splay_cli.py                # CLI carga JSON / genera / demo
+├── wsgi.py                     # PythonAnywhere (single worker)
+├── requirements.txt            # flask, qrcode[pil], matplotlib
+├── trees/
+│   ├── __init__.py             # Exports BST, AVL, SplayTree, ...
+│   ├── node.py                 # Nodo genérico
+│   ├── bst.py                  # BST simple
+│   ├── avl.py                  # AVL con rotaciones
+│   ├── splay.py                # Splay top-down + pseudocódigo
+│   ├── baseline.py             # Baseline para benchmark original
+│   ├── knuth_dp.py             # Optimal BST (Knuth DP)
+│   ├── merkle.py               # Merkle tree
+│   └── auth_tree.py            # Árboles autenticados
+├── templates/                  # HTML (base, inicio, escanear, bloque, lote, ...)
+├── tests/                      # 145 tests (ver abajo)
+├── docs/                       # Documentación técnica (MD + LaTeX)
+├── resultados/                 # CSV, PNG, MD generados por benchmark
+└── qr/                         # PNGs generados por generar_qr.py
+```
+
+---
+
+## Tests
 
 ```bash
-python main.py
+# Todos los tests
+python -m pytest tests/ -v
+
+# Solo árboles
+python -m pytest tests/test_trees.py tests/test_splay.py -v
+
+# Solo web
+python -m pytest tests/test_web.py -v
+
+# Solo benchmark/generador
+python -m pytest tests/test_experimento.py tests/test_workloads.py -v
 ```
 
-La ejecución crea una blockchain de 200 bloques, con 10 transacciones por
-bloque, y realiza 50,000 consultas por escenario.
+**145 tests pasan (173 subtests):**
+- `test_trees.py`: BST/AVL/Splay vs dict, invariantes, casos límite
+- `test_splay.py`: 25 tests (rotaciones, casos límite, adversariales)
+- `test_cadena.py`: Blockchain validación, alteración, Merkle
+- `test_validacion.py`: ErrorValidacion en entradas
+- `test_experimento.py`: Generador + benchmark piloto
+- `test_web.py`: Flask routes, XSS escape, demo alterar
+- `test_workloads.py`: Patrones consulta (uniforme, 80/20, Zipf, rafaga)
+- `test_knuth.py`: Optimal BST Knuth DP
+- `test_merkle.py`: Merkle tree + testigos
 
-## Ejecutar las pruebas
+---
 
-```bash
-python -m unittest discover -s tests -t .
-```
+## Despliegue en PythonAnywhere
 
-Las pruebas verifican las operaciones de los árboles, el balance del AVL, el
-comportamiento de autoajuste del Splay y la validación de la blockchain.
+1. Subir repo a `/home/tu-usuario/Proyecto-Algoritmos-Avanzados`
+2. Virtualenv: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`
+3. Web → Add new web app → Manual config → Python 3.12
+4. WSGI file: copiar `wsgi.py` a `/var/www/tu-usuario_pythonanywhere_com_wsgi.py` (ajustar `path`)
+5. Environment variables (pestaña Web):
+   ```
+   PRODUCCION=1
+   BASE_URL=https://tu-usuario.pythonanywhere.com
+   # DEMO_HABILITADO=1  # opcional, para activar /demo/*
+   ```
+6. **Worker processes = 1** (crítico: Splay modifica árbol en búsquedas)
+7. Reload web app
 
-## Personalizar el experimento
+---
 
-El benchmark puede ejecutarse desde Python con otros parámetros:
+## Documentación Técnica
 
-```python
-from benchmark import run
+| Archivo | Descripción |
+|---------|-------------|
+| `docs/informe.tex` | Informe LaTeX completo (15 secciones) |
+| `docs/modelo_computacional.md` | Modelo: entradas/salidas, función objetivo, corrección, tabla modelo→clase |
+| `docs/complejidad.md` | Análisis O(log n) vs O(n), método del potencial para Splay |
+| `docs/splay_explicacion.md` | Funcionamiento, requisitos, limitaciones, cuándo conviene |
+| `docs/teoria_vs_medicion.md` | Contraste teoría vs experimentos con entropía |
+| `docs/limitaciones_validez.md` | Amenazas a validez, variables no controladas, sesgos |
+| `docs/decisiones_fase1.md` | Top-down vs bottom-up, contadores, interfaz común, dificultades |
+| `docs/splay_ejemplo_manual.md` | Instancia 7 claves resuelta a mano con diagramas ASCII |
+| `resultados/tablas_completo.md` | Tabla resumen modo completo (360 configs) |
+| `resultados/*.png` | Gráficos log-log (comparaciones vs n, altura vs n) |
 
-run(
-    n_blocks=100,
-    tx_per_block=20,
-    n_queries=10000,
-    seed=7,
-)
-```
+---
 
-La semilla (`seed`) permite repetir el experimento con los mismos datos y
-comparar los resultados de forma consistente.
+## Resultados Clave (Modo Completo, 360 Configs)
 
-### Ejemplo reproducible ejecutado
+| Patrón | Splay vs AVL | Comentario |
+|--------|--------------|------------|
+| **Ráfaga** | **5-7 vs 6-9 comps** | **Splay gana** (localidad extrema) |
+| 80/20 (n=100) | 7.7 vs 5.7 | AVL gana |
+| 80/20 (n≥1000) | 12-14 vs 9-12 | AVL gana |
+| Zipf | 7-13 vs 6-11 | AVL gana |
+| Uniforme | 10-22 vs 6-12 | AVL gana ampliamente |
+| Ordenado uniforme | BST 2498, AVL 11, Splay 22 | BST degenera |
 
-Con la configuración anterior se generaron 100 bloques normales y el bloque
-génesis, con 20 transacciones por bloque y 10,000 consultas por escenario.
-El experimento se ejecutó en Python 3.11 y produjo los siguientes resultados:
+**Umbral entropía:** Splay < AVL ⇔ H(Q) ≲ 2.5 bits.
 
-| Escenario | Árbol | Comp./consulta | Altura final | Tiempo (s) |
-| --- | --- | ---: | ---: | ---: |
-| Uniforme | BST | 12.97 | 25 | 0.013 |
-| Uniforme | AVL | 10.20 | 13 | 0.011 |
-| Uniforme | Splay | 18.48 | 25 | 0.024 |
-| Localidad 80/20 | BST | 14.46 | 25 | 0.015 |
-| Localidad 80/20 | AVL | 11.04 | 13 | 0.012 |
-| Localidad 80/20 | Splay | 15.79 | 26 | 0.022 |
-| Zipf | BST | 12.34 | 25 | 0.013 |
-| Zipf | AVL | 10.15 | 13 | 0.010 |
-| Zipf | Splay | 12.55 | 25 | 0.017 |
+---
 
-Los resultados confirman que el AVL mantiene una altura considerablemente
-menor en esta configuración. El BST sirve como referencia y el Splay reorganiza
-su estructura después de cada acceso. Los tiempos pueden variar según el equipo,
-pero la semilla permite repetir la carga de datos y los patrones de consulta.
+## Licencia
 
-Las pruebas unitarias incluyen operaciones de inserción y búsqueda, balance del
-AVL, ajuste del Splay y reproducibilidad y validación de la blockchain. La suite
-actual contiene 7 pruebas y todas pasan.
-
-## Interpretación esperada
-
-- El **AVL** normalmente conserva una altura baja y estable.
-- El **BST** puede volverse alto y menos eficiente si los datos se insertan en
-  un orden desfavorable.
-- El **Splay Tree** puede beneficiarse de los patrones de localidad, porque las
-  claves consultadas con frecuencia se acercan a la raíz.
-
-Los resultados dependen del tamaño de la blockchain, la semilla y el patrón de
-consultas. Por eso deben analizarse comparando las tres estructuras bajo las
-mismas condiciones.
+Proyecto educativo — IF456 Algoritmos Avanzados (UNSAAC, 2026-II).  
+Datos ficticios — demostración únicamente.

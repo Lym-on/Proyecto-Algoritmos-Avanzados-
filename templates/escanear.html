@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Escanear código QR</h1>
+
+<div class="panel">
+  <header><h2>Escáner de lote</h2></header>
+  <div class="banner" style="border-color:var(--acento); background:rgba(247,147,26,.1)">
+    <strong>Demo educativa:</strong> datos ficticios. Apunte la cámara al QR del lote o escriba el código manualmente.
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:16px;max-width:400px">
+    <!-- Cámara -->
+    <div id="camara-cont" style="position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:4/3">
+      <video id="video" playsinline style="width:100%;height:100%;object-fit:cover"></video>
+      <canvas id="canvas" style="display:none"></canvas>
+      <div id="overlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none">
+        <div style="width:70%;height:70%;border:2px solid var(--acento);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.5)"></div>
+      </div>
+    </div>
+    <p style="margin:0;color:var(--suave);font-size:.9rem;text-align:center">
+      Permita acceso a la cámara. Si no funciona, use la entrada manual abajo.
+    </p>
+
+    <!-- Entrada manual -->
+    <div style="display:flex;gap:8px">
+      <input type="text" id="input-manual" placeholder="Código de lote (ej. CAFE-2026-0001)"
+             style="flex:1;padding:12px;background:var(--bg);border:1px solid var(--borde);border-radius:8px;color:var(--texto);font-size:1rem">
+      <button id="btn-manual" style="background:var(--acento);color:#111;border:0;border-radius:8px;padding:0 20px;font-weight:600;cursor:pointer">
+        Buscar
+      </button>
+    </div>
+
+    <div id="estado" style="min-height:1.5em;color:var(--suave);font-size:.9rem;text-align:center"></div>
+  </div>
+</div>
+
+{% if PRODUCCION %}
+<div class="panel" style="margin-top:16px">
+  <header><h2>Generar QR para este despliegue</h2></header>
+  <p>Para generar códigos QR con la URL pública de este despliegue:</p>
+  <pre style="background:var(--bg);border:1px solid var(--borde);border-radius:8px;padding:12px;overflow:auto">
+BASE_URL=https://tu-usuario.pythonanywhere.com python generar_qr.py</pre>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  // html5-qrcode via CDN (se carga dinámicamente)
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const estado = document.getElementById('estado');
+  const btnManual = document.getElementById('btn-manual');
+  const inputManual = document.getElementById('input-manual');
+  let html5QrCode = null;
+  let escaneando = false;
+
+  function setEstado(msg, tipo = 'info') {
+    estado.textContent = msg;
+    estado.style.color = tipo === 'error' ? 'var(--mal)' : tipo === 'ok' ? 'var(--ok)' : 'var(--suave)';
+  }
+
+  function procesarCodigo(codigo) {
+    if (!codigo) return;
+    if (escaneando) return;
+    escaneando = true;
+    setEstado('Procesando...', 'info');
+    fetch('/escanear/procesar', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({codigo})
+    }).then(r => r.json()).then(data => {
+      escaneando = false;
+      if (data.ok) {
+        setEstado('Redirigiendo...', 'ok');
+        window.location.href = data.redirect;
+      } else {
+        setEstado(data.error || 'Error', 'error');
+      }
+    }).catch(() => {
+      escaneando = false;
+      setEstado('Error de red', 'error');
+    });
+  }
+
+  // Inicializar escáner
+  async function iniciarEscaner() {
+    try {
+      // Cargar html5-qrcode dinámicamente
+      if (!window.Html5Qrcode) {
+        await loadScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js');
+      }
+      html5Qrcode = new Html5Qrcode("video");
+      const config = { fps: 10, qrbox: { width: 200, height: 200 } };
+      await html5Qrcode.start(
+        { facingMode: "environment" },
+        config,
+        (codigo) => { if (!escaneando) procesarCodigo(codigo); },
+        (err) => { /* ignorar errores de scan fallido */ }
+      );
+      setEstado('Escáner listo. Apunte al QR.', 'ok');
+    } catch (e) {
+      console.warn('No se pudo iniciar cámara:', e);
+      setEstado('Cámara no disponible. Use entrada manual.', 'error');
+    }
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src; s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  // Entrada manual
+  btnManual.addEventListener('click', () => {
+    const cod = inputManual.value.trim();
+    if (cod) procesarCodigo(cod);
+  });
+  inputManual.addEventListener('keydown', e => { if (e.key === 'Enter') btnManual.click(); });
+
+  // Iniciar al cargar
+  document.addEventListener('DOMContentLoaded', iniciarEscaner);
+
+  // Limpiar al salir
+  window.addEventListener('beforeunload', () => {
+    if (html5Qrcode) html5Qrcode.stop().catch(() => {});
+  });
+</script>
+{% endblock %}
