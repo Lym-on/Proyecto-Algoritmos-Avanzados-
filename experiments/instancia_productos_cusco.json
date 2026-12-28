@@ -1,0 +1,33 @@
+{
+  "nombre": "productos_cusco_pequena",
+  "descripcion": "Instancia pequena con 10 productos de Cusco (datos ficticios). Se insertan 10 lotes y se hacen 16 consultas con acceso sesgado: CAFE 5 veces, PAPA 4, QUINUA 3 y una clave inexistente.",
+  "operaciones": [
+    {"op": "insert", "key": "CAFE-2026-0001",    "value": {"producto": "Cafe de altura",    "origen": "Quillabamba, La Convencion", "fecha": "2026-05-10"}},
+    {"op": "insert", "key": "PAPA-2026-0002",    "value": {"producto": "Papa nativa",       "origen": "Chinchero, Urubamba",        "fecha": "2026-04-15"}},
+    {"op": "insert", "key": "QUINUA-2026-0003",  "value": {"producto": "Quinua organica",   "origen": "Anta, Cusco",                "fecha": "2026-06-02"}},
+    {"op": "insert", "key": "CACAO-2026-0004",   "value": {"producto": "Cacao fino",        "origen": "La Convencion",              "fecha": "2026-05-21"}},
+    {"op": "insert", "key": "MAIZ-2026-0005",    "value": {"producto": "Maiz blanco gigante", "origen": "Urubamba",                 "fecha": "2026-04-28"}},
+    {"op": "insert", "key": "KIWICHA-2026-0006", "value": {"producto": "Kiwicha",           "origen": "Calca",                      "fecha": "2026-06-10"}},
+    {"op": "insert", "key": "CHUNO-2026-0007",   "value": {"producto": "Chuno",             "origen": "Canchis",                    "fecha": "2026-07-03"}},
+    {"op": "insert", "key": "HABA-2026-0008",    "value": {"producto": "Haba seca",         "origen": "Anta, Cusco",                "fecha": "2026-05-30"}},
+    {"op": "insert", "key": "ROCOTO-2026-0009",  "value": {"producto": "Rocoto",            "origen": "Paucartambo",                "fecha": "2026-06-18"}},
+    {"op": "insert", "key": "TARWI-2026-0010",   "value": {"producto": "Tarwi",             "origen": "Chumbivilcas",               "fecha": "2026-07-12"}},
+
+    {"op": "search", "key": "CAFE-2026-0001"},
+    {"op": "search", "key": "CAFE-2026-0001"},
+    {"op": "search", "key": "PAPA-2026-0002"},
+    {"op": "search", "key": "CAFE-2026-0001"},
+    {"op": "search", "key": "QUINUA-2026-0003"},
+    {"op": "search", "key": "PAPA-2026-0002"},
+    {"op": "search", "key": "CAFE-2026-0001"},
+    {"op": "search", "key": "TARWI-2026-0010"},
+    {"op": "search", "key": "PAPA-2026-0002"},
+    {"op": "search", "key": "CAFE-2026-0001"},
+    {"op": "search", "key": "QUINUA-2026-0003"},
+    {"op": "search", "key": "NOEXISTE-9999"},
+    {"op": "search", "key": "PAPA-2026-0002"},
+    {"op": "search", "key": "QUINUA-2026-0003"},
+    {"op": "search", "key": "CACAO-2026-0004"},
+    {"op": "search", "key": "CAFE-2026-0001"}
+  ]
+}
